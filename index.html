@@ -391,7 +391,7 @@
               <span class="summary-sep" aria-hidden="true">｜</span>
               <span id="summary-pick">預計抽 1 人</span>
               <span class="summary-sep" aria-hidden="true">｜</span>
-              <span id="summary-mode">不重複</span>
+              <span id="summary-mode">可重複</span>
             </button>
             <button type="button" id="btn-quick-restore" class="mini-restore-btn" hidden>
               還原名單
@@ -544,17 +544,18 @@
                 id="prize-name-input"
                 class="field-input"
                 maxlength="30"
-                placeholder="例如：頭獎、幸運獎（未填顯示金榜題名）"
+                value="幸運中大獎"
+                placeholder="例如：頭獎、幸運獎（未填顯示幸運中大獎）"
               />
             </div>
 
             <label class="switch-row" for="toggle-no-repeat">
               <span class="switch-text">
                 <strong>不重複抽出</strong>
-                <small id="pool-status-text">每輪抽籤後自動排除已中籤者</small>
+                <small id="pool-status-text">每次皆從完整名單中獨立抽出</small>
               </span>
               <span class="switch-wrap">
-                <input type="checkbox" id="toggle-no-repeat" class="switch-input" checked />
+                <input type="checkbox" id="toggle-no-repeat" class="switch-input" />
                 <span class="switch-slider" aria-hidden="true"></span>
               </span>
             </label>
@@ -827,7 +828,7 @@
               </div>
               <div class="scroll-titles">
                 <p class="scroll-eyebrow" id="scroll-eyebrow">籤呼萬喚・開運放榜</p>
-                <h2 class="scroll-prize-title" id="scroll-prize-title">金榜題名</h2>
+                <h2 class="scroll-prize-title" id="scroll-prize-title">幸運中大獎</h2>
                 <p class="scroll-subtitle" id="scroll-subtitle">第 1 輪｜抽出 1 位</p>
               </div>
             </div>
