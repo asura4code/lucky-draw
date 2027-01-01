@@ -13,7 +13,7 @@
   const SHAKE_MS = 1550;
   const DROP_MS = 750;
   const ZOOM_MS = 1050;
-  const DEFAULT_SAMPLES = ['招財貓', '錦鯉王', '福星阿明', '好運小美', '喜氣阿豪', '開運佳佳'];
+  const DEFAULT_SAMPLES = ['彬哥', '君姊', '品涵', '品榆', '阿軒', '阿修'];
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   /* ---------- 預設狀態 ---------- */
