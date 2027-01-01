@@ -366,6 +366,13 @@ textarea:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  transition: transform 0.55s cubic-bezier(0.22, 0.9, 0.3, 1), opacity 0.5s ease, filter 0.5s ease;
+}
+
+.draw-stage.is-receding {
+  transform: scale(0.84);
+  opacity: 0.2;
+  filter: blur(2.5px);
 }
 
 .stage-halo {
@@ -438,38 +445,36 @@ textarea:focus-visible {
   50% { transform: translateY(-5px); }
 }
 
-/* 搖籤動畫階段 */
+/* 階段一：搖籤大幅晃動（1.55s） */
 .cylinder-wrapper.is-shaking {
-  animation: cylinderShake 2.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
+  animation: cylinderShake 1.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
 }
 
 @keyframes cylinderShake {
   0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
-  7%   { transform: translate3d(-6px, -8px, 0) rotate(-9deg); }
-  15%  { transform: translate3d(7px, -16px, 0) rotate(11deg); }
-  23%  { transform: translate3d(-9px, -6px, 0) rotate(-13deg); }
-  31%  { transform: translate3d(10px, -20px, 0) rotate(13deg); }
-  40%  { transform: translate3d(-11px, -8px, 0) rotate(-15deg); }
-  49%  { transform: translate3d(10px, -22px, 0) rotate(14deg); }
-  58%  { transform: translate3d(-8px, -10px, 0) rotate(-12deg); }
-  67%  { transform: translate3d(7px, -18px, 0) rotate(10deg); }
-  76%  { transform: translate3d(-5px, -10px, 0) rotate(-7deg); }
-  84%  { transform: translate3d(3px, -15px, 0) rotate(4deg); }
-  92%  { transform: translate3d(-2px, -4px, 0) rotate(-2deg); }
+  10%  { transform: translate3d(-7px, -10px, 0) rotate(-11deg); }
+  21%  { transform: translate3d(8px, -18px, 0) rotate(13deg); }
+  32%  { transform: translate3d(-11px, -7px, 0) rotate(-15deg); }
+  44%  { transform: translate3d(12px, -22px, 0) rotate(16deg); }
+  56%  { transform: translate3d(-10px, -10px, 0) rotate(-14deg); }
+  68%  { transform: translate3d(9px, -20px, 0) rotate(13deg); }
+  80%  { transform: translate3d(-6px, -8px, 0) rotate(-8deg); }
+  90%  { transform: translate3d(4px, -12px, 0) rotate(5deg); }
   100% { transform: translate3d(0, 0, 0) rotate(0deg); }
 }
 
-.cylinder-wrapper.is-shaking .qian-stick {
-  animation: stickBounce 0.34s ease-in-out infinite alternate;
+.cylinder-wrapper.is-shaking .qian-stick,
+.cylinder-wrapper.is-tilting .qian-stick {
+  animation: stickBounce 0.3s ease-in-out infinite alternate;
 }
 
 .cylinder-wrapper.is-shaking .qian-stick:nth-child(2n) {
-  animation-duration: 0.28s;
+  animation-duration: 0.25s;
   animation-delay: -0.09s;
 }
 
 .cylinder-wrapper.is-shaking .qian-stick:nth-child(3n) {
-  animation-duration: 0.38s;
+  animation-duration: 0.35s;
   animation-delay: -0.17s;
 }
 
@@ -478,29 +483,72 @@ textarea:focus-visible {
   100% { transform: translateY(-18px); }
 }
 
-.flying-stick {
+/* 階段二：籤筒傾倒出籤動作（0.75s） */
+.cylinder-wrapper.is-tilting {
+  animation: cylinderTilt 0.75s cubic-bezier(0.28, 0.85, 0.32, 1) forwards;
+}
+
+@keyframes cylinderTilt {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+  28%  { transform: translate3d(14px, -12px, 0) rotate(24deg); }
+  54%  { transform: translate3d(18px, -2px, 0) rotate(29deg); }
+  76%  { transform: translate3d(12px, -5px, 0) rotate(19deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+/* 最上層掉出竹籤（拋物線滑出筒口 → 觸地彈跳穩住） */
+.dropping-stick-wrap {
   opacity: 0;
   transform-box: fill-box;
-  transform-origin: center bottom;
+  transform-origin: center center;
 }
 
-.flying-stick.is-launching {
-  animation: stickLaunch 0.85s cubic-bezier(0.2, 0.88, 0.32, 1.05) forwards;
+.dropping-stick-wrap.is-dropping {
+  animation: stickDropOut 0.75s cubic-bezier(0.24, 0.68, 0.32, 1) forwards;
 }
 
-@keyframes stickLaunch {
+@keyframes stickDropOut {
   0% {
     opacity: 1;
-    transform: translate3d(0, 12px, 0) rotate(0deg) scale(0.95);
+    transform: translate3d(0px, -6px, 0) rotate(8deg) scale(0.96);
   }
-  45% {
+  26% {
     opacity: 1;
-    transform: translate3d(var(--launch-x, 0px), -108px, 0) rotate(var(--launch-rot, 8deg)) scale(1.06);
+    transform: translate3d(calc(var(--drop-x, 18px) * 0.45), -42px, 0) rotate(calc(var(--drop-rot, 58deg) * 0.4)) scale(1.04);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(calc(var(--drop-x, 18px) * 0.88), var(--drop-y, 178px), 0) rotate(var(--drop-rot, 58deg)) scale(1.1);
+  }
+  74% {
+    opacity: 1;
+    transform: translate3d(calc(var(--drop-x, 18px) * 0.96), calc(var(--drop-y, 178px) - 22px), 0) rotate(calc(var(--drop-rot, 58deg) - 8deg)) scale(1.12);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(var(--drop-x, 18px), var(--drop-y, 178px), 0) rotate(calc(var(--drop-rot, 58deg) + 2deg)) scale(1.12);
   }
   100% {
-    opacity: 0;
-    transform: translate3d(calc(var(--launch-x, 0px) * 1.45), -158px, 0) rotate(calc(var(--launch-rot, 8deg) * 1.4)) scale(1.18);
+    opacity: 1;
+    transform: translate3d(var(--drop-x, 18px), calc(var(--drop-y, 178px) - 4px), 0) rotate(var(--drop-rot, 58deg)) scale(1.14);
   }
+}
+
+.drop-shadow-ellipse {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+
+.drop-shadow-ellipse.is-dropping {
+  animation: dropShadowFade 0.75s ease-out forwards;
+}
+
+@keyframes dropShadowFade {
+  0%, 42% { opacity: 0; transform: scale(0.4); }
+  62% { opacity: 0.65; transform: scale(1.08); }
+  76% { opacity: 0.38; transform: scale(0.86); }
+  100% { opacity: 0.68; transform: scale(1); }
 }
 
 .stage-status-hint {
@@ -1675,6 +1723,203 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
+/* ---------- 竹籤掉出後放大特寫運鏡層 ---------- */
+.stick-zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(18px + var(--safe-top)) calc(14px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(14px + var(--safe-left));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.zoom-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, rgba(128, 22, 26, 0.72) 0%, rgba(36, 4, 6, 0.92) 66%, rgba(18, 2, 3, 0.96) 100%);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+}
+
+.stick-zoom-overlay.is-zooming .zoom-backdrop {
+  animation: zoomBackdropIn 0.35s ease-out forwards;
+}
+
+@keyframes zoomBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 旋轉鎏金光芒 */
+.zoom-rays {
+  position: absolute;
+  width: min(520px, 128vw);
+  height: min(520px, 128vw);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(244, 216, 131, 0.22) 0deg 10deg,
+    rgba(244, 216, 131, 0) 10deg 26deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 38%, transparent 70%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 38%, transparent 70%);
+  opacity: 0;
+}
+
+.stick-zoom-overlay.is-zooming .zoom-rays {
+  animation: raysSpin 1.4s ease-out forwards;
+}
+
+@keyframes raysSpin {
+  0% { transform: scale(0.35) rotate(-18deg); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: scale(1.18) rotate(22deg); opacity: 0.55; }
+}
+
+/* 鏡頭推進容器 */
+.zoom-camera {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+}
+
+.stick-zoom-overlay.is-zooming .zoom-camera {
+  animation: cameraPushIn 1.05s cubic-bezier(0.18, 0.9, 0.26, 1) forwards;
+}
+
+@keyframes cameraPushIn {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(18px, 118px, 0) rotate(36deg) scale(0.34);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0px, -6px, 0) rotate(-3deg) scale(0.98);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0px, -4px, 0) rotate(0deg) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0px, -2px, 0) rotate(0deg) scale(1.15);
+  }
+}
+
+.zoom-hero-wrap {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 16px 32px rgba(244, 210, 108, 0.42)) drop-shadow(0 8px 18px rgba(10, 2, 2, 0.65));
+}
+
+.zoom-hero-stick {
+  display: block;
+  height: min(60dvh, 340px);
+  width: auto;
+  overflow: visible;
+}
+
+.zoom-side-stick {
+  display: block;
+  height: min(46dvh, 250px);
+  width: auto;
+  filter: drop-shadow(0 10px 22px rgba(15, 2, 3, 0.62));
+  margin: 0 -22px;
+  opacity: 0.94;
+}
+
+.zoom-side-stick-left {
+  transform: rotate(-16deg) translateY(14px);
+}
+
+.zoom-side-stick-right {
+  transform: rotate(16deg) translateY(14px);
+}
+
+.stick-zoom-overlay.is-zooming .zoom-side-stick-left {
+  animation: sideFanLeft 0.72s cubic-bezier(0.22, 0.9, 0.3, 1) 0.14s both;
+}
+
+.stick-zoom-overlay.is-zooming .zoom-side-stick-right {
+  animation: sideFanRight 0.72s cubic-bezier(0.22, 0.9, 0.3, 1) 0.14s both;
+}
+
+@keyframes sideFanLeft {
+  0% { transform: rotate(-2deg) translate(22px, 16px) scale(0.8); opacity: 0; }
+  100% { transform: rotate(-18deg) translate(-6px, 14px) scale(1); opacity: 0.95; }
+}
+
+@keyframes sideFanRight {
+  0% { transform: rotate(2deg) translate(-22px, 16px) scale(0.8); opacity: 0; }
+  100% { transform: rotate(18deg) translate(6px, 14px) scale(1); opacity: 0.95; }
+}
+
+.zoom-sheen-bar {
+  opacity: 0;
+}
+
+.stick-zoom-overlay.is-zooming .zoom-sheen-bar {
+  animation: stickSheen 0.65s ease-in-out 0.3s forwards;
+}
+
+@keyframes stickSheen {
+  0% { transform: skewX(-18deg) translateX(0px); opacity: 0; }
+  25% { opacity: 0.95; }
+  100% { transform: skewX(-18deg) translateX(300px); opacity: 0; }
+}
+
+.zoom-caption {
+  position: relative;
+  z-index: 2;
+  margin: 4px 0 0;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(54, 8, 10, 0.8);
+  border: 1px solid rgba(244, 216, 131, 0.62);
+  color: var(--gold-bright);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  opacity: 0;
+}
+
+.stick-zoom-overlay.is-zooming .zoom-caption {
+  animation: captionRise 0.45s ease-out 0.36s forwards;
+}
+
+@keyframes captionRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.zoom-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(circle at center, rgba(255, 245, 206, 0.92) 0%, rgba(244, 212, 118, 0.48) 52%, transparent 82%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stick-zoom-overlay.is-flashing-out .zoom-flash {
+  animation: zoomFlashOut 0.3s ease-out forwards;
+}
+
+@keyframes zoomFlashOut {
+  0% { opacity: 0; }
+  55% { opacity: 0.92; }
+  100% { opacity: 1; }
+}
+
 /* ---------- 手機橫式排版最佳化 ---------- */
 @media (max-height: 520px) and (orientation: landscape) {
   .lantern-layer {
@@ -1733,6 +1978,14 @@ textarea:focus-visible {
   .scroll-stage {
     max-height: calc(100dvh - 122px);
   }
+
+  .zoom-hero-stick {
+    height: min(68dvh, 230px);
+  }
+
+  .zoom-side-stick {
+    height: min(54dvh, 180px);
+  }
 }
 
 /* ---------- 減少動態效果無障礙模式 ---------- */
@@ -1747,7 +2000,8 @@ textarea:focus-visible {
   }
 
   .gold-dust,
-  .confetti-canvas {
+  .confetti-canvas,
+  .stick-zoom-overlay {
     display: none !important;
   }
 }

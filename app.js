@@ -10,7 +10,9 @@
   const STORAGE_KEY = 'qian_hu_wan_huan_state_v1';
   const MAX_AUTO_COUNT = 1000;
   const MAX_HISTORY = 100;
-  const SHAKE_DURATION_MS = 2450;
+  const SHAKE_MS = 1550;
+  const DROP_MS = 750;
+  const ZOOM_MS = 1050;
   const DEFAULT_SAMPLES = ['招財貓', '錦鯉王', '福星阿明', '好運小美', '喜氣阿豪', '開運佳佳'];
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -82,13 +84,13 @@
 
   /* ---------- 應用狀態 ---------- */
   let state = loadState();
-  let appPhase = 'IDLE'; // 'IDLE' | 'SHAKING' | 'REVEAL_SCROLL' | 'REVEALING_STEP' | 'REVEALED'
+  let appPhase = 'IDLE'; // 'IDLE' | 'SHAKING' | 'DROPPING' | 'ZOOMING' | 'REVEAL_SCROLL' | 'REVEALING_STEP' | 'REVEALED'
   let activeTab = 'draw';
   let currentRoundResult = null;
   let revealedStepCount = 0;
   let undoCustomSnapshot = null;
   let toastTimer = null;
-  let shakeTimer = null;
+  let drawTimers = [];
   let confettiRaf = null;
   let audioCtx = null;
 
@@ -126,7 +128,7 @@
     stageArea: document.getElementById('stage-area'),
     cylinderWrapper: document.getElementById('cylinder-wrapper'),
     sticksGroup: document.getElementById('sticks-group'),
-    flyingSticksGroup: document.getElementById('flying-sticks-group'),
+    droppingSticksGroup: document.getElementById('dropping-sticks-group'),
     stageStatusHint: document.getElementById('stage-status-hint'),
     stageSummary: document.getElementById('stage-summary'),
     summaryPool: document.getElementById('summary-pool'),
@@ -175,6 +177,12 @@
 
     btnClearHistory: document.getElementById('btn-clear-history'),
     historyList: document.getElementById('history-list'),
+
+    stickZoomOverlay: document.getElementById('stick-zoom-overlay'),
+    zoomCamera: document.getElementById('zoom-camera'),
+    zoomSideLeft: document.getElementById('zoom-side-left'),
+    zoomSideRight: document.getElementById('zoom-side-right'),
+    zoomCaptionText: document.getElementById('zoom-caption-text'),
 
     revealOverlay: document.getElementById('reveal-overlay'),
     confettiCanvas: document.getElementById('confetti-canvas'),
@@ -389,11 +397,44 @@
 
   function playShakeSequence() {
     if (!state.soundEnabled || prefersReducedMotion()) return;
-    const hits = [0.05, 0.21, 0.36, 0.51, 0.65, 0.78, 0.94, 1.09, 1.25, 1.4, 1.56, 1.72, 1.9, 2.08];
+    const hits = [0.05, 0.19, 0.34, 0.49, 0.63, 0.77, 0.92, 1.07, 1.22, 1.38];
     hits.forEach((timeOffset, idx) => {
-      const intensity = idx < 10 ? 0.8 + (idx % 3) * 0.18 : 0.62;
+      const intensity = idx < 8 ? 0.85 + (idx % 3) * 0.16 : 0.7;
       playWoodClack(timeOffset, intensity);
     });
+  }
+
+  function playStickDropSound() {
+    // 模擬竹籤掉落桌面的主落地聲與輕微彈跳回聲
+    playWoodClack(0.38, 1.15);
+    playWoodClack(0.52, 0.58);
+  }
+
+  function playZoomWhoosh() {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(175, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.68);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(360, now);
+      filter.frequency.exponentialRampToValueAtTime(2200, now + 0.62);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.085, now + 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.82);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.86);
+    } catch (_err) {
+      // 靜默容錯
+    }
   }
 
   function playGongAndChime() {
@@ -573,23 +614,103 @@
     }
   }
 
-  function launchHeroSticks(count) {
-    while (dom.flyingSticksGroup.firstChild) {
-      dom.flyingSticksGroup.removeChild(dom.flyingSticksGroup.firstChild);
-    }
-    const launchNum = Math.min(3, Math.max(1, count));
-    const offsets = launchNum === 1 ? [0] : launchNum === 2 ? [-18, 18] : [-28, 0, 28];
+  function scheduleDrawTimer(fn, delayMs) {
+    const id = window.setTimeout(() => {
+      drawTimers = drawTimers.filter((t) => t !== id);
+      fn();
+    }, delayMs);
+    drawTimers.push(id);
+    return id;
+  }
 
-    offsets.forEach((dx, idx) => {
-      const stick = createStickElement(140 + dx * 0.4, 58, dx * 0.25, true);
-      stick.style.setProperty('--launch-x', `${dx}px`);
-      stick.style.setProperty('--launch-rot', `${dx === 0 ? 4 : dx * 0.55}deg`);
-      stick.style.animationDelay = `${idx * 0.06}s`;
-      dom.flyingSticksGroup.appendChild(stick);
-      // 觸發重繪以確保 CSS 動畫穩定播放
-      void stick.getBoundingClientRect();
-      stick.classList.add('is-launching');
+  function clearDrawTimers() {
+    drawTimers.forEach((id) => window.clearTimeout(id));
+    drawTimers = [];
+  }
+
+  function resetDrawCinematics() {
+    clearDrawTimers();
+    dom.cylinderWrapper.classList.remove('is-shaking', 'is-tilting');
+    dom.stageArea.classList.remove('is-flashing', 'is-receding');
+    while (dom.droppingSticksGroup.firstChild) {
+      dom.droppingSticksGroup.removeChild(dom.droppingSticksGroup.firstChild);
+    }
+    dom.stickZoomOverlay.classList.remove('is-zooming', 'is-flashing-out');
+    dom.stickZoomOverlay.hidden = true;
+  }
+
+  function dropOutHeroSticks(count) {
+    while (dom.droppingSticksGroup.firstChild) {
+      dom.droppingSticksGroup.removeChild(dom.droppingSticksGroup.firstChild);
+    }
+    const dropNum = Math.min(3, Math.max(1, count));
+    const specs = dropNum === 1
+      ? [{ startX: 170, dropX: 36, dropY: 184, rot: 76, delay: 0 }]
+      : dropNum === 2
+        ? [
+            { startX: 164, dropX: 20, dropY: 188, rot: 68, delay: 0 },
+            { startX: 178, dropX: 50, dropY: 176, rot: 84, delay: 0.08 }
+          ]
+        : [
+            { startX: 158, dropX: 4, dropY: 190, rot: 64, delay: 0 },
+            { startX: 170, dropX: 34, dropY: 182, rot: 76, delay: 0.06 },
+            { startX: 182, dropX: 58, dropY: 174, rot: 88, delay: 0.12 }
+          ];
+
+    specs.forEach((spec) => {
+      // 落點柔影
+      const shadow = document.createElementNS(SVG_NS, 'ellipse');
+      shadow.setAttribute('class', 'drop-shadow-ellipse');
+      shadow.setAttribute('cx', String(spec.startX + spec.dropX));
+      shadow.setAttribute('cy', String(142 + spec.dropY));
+      shadow.setAttribute('rx', '34');
+      shadow.setAttribute('ry', '7');
+      shadow.setAttribute('fill', '#160304');
+      shadow.style.animationDelay = `${spec.delay}s`;
+      dom.droppingSticksGroup.appendChild(shadow);
+
+      // 外層包裹 CSS 拋物線動畫，內層僅留靜態初始位置，避免 transform 互相覆寫
+      const wrap = document.createElementNS(SVG_NS, 'g');
+      wrap.setAttribute('class', 'dropping-stick-wrap');
+      wrap.style.setProperty('--drop-x', `${spec.dropX}px`);
+      wrap.style.setProperty('--drop-y', `${spec.dropY}px`);
+      wrap.style.setProperty('--drop-rot', `${spec.rot}deg`);
+      wrap.style.animationDelay = `${spec.delay}s`;
+
+      const stick = createStickElement(spec.startX, 54, 10, true);
+      stick.setAttribute('class', 'hero-drop-stick');
+      wrap.appendChild(stick);
+      dom.droppingSticksGroup.appendChild(wrap);
+
+      void wrap.getBoundingClientRect();
+      wrap.classList.add('is-dropping');
+      shadow.classList.add('is-dropping');
     });
+  }
+
+  function startStickZoomCinematic(winnerCount) {
+    // SVGElement 的 .hidden 不會反映至 DOM attribute，必須使用 setAttribute/removeAttribute
+    if (winnerCount < 2) {
+      dom.zoomSideLeft.setAttribute('hidden', '');
+    } else {
+      dom.zoomSideLeft.removeAttribute('hidden');
+    }
+    if (winnerCount < 3) {
+      dom.zoomSideRight.setAttribute('hidden', '');
+    } else {
+      dom.zoomSideRight.removeAttribute('hidden');
+    }
+    dom.zoomCaptionText.textContent = winnerCount === 1
+      ? '吉籤落定・即將揭曉'
+      : `抽出 ${winnerCount} 支吉籤・即將揭曉`;
+
+    dom.stageArea.classList.add('is-receding');
+    dom.stickZoomOverlay.classList.remove('is-zooming', 'is-flashing-out');
+    dom.stickZoomOverlay.hidden = false;
+    void dom.stickZoomOverlay.offsetWidth;
+    dom.stickZoomOverlay.classList.add('is-zooming');
+    playZoomWhoosh();
+    vibratePattern([30, 30, 50]);
   }
 
   /* ---------- Canvas 金箔與紅瓣慶祝粒子（自動停止清理） ---------- */
@@ -908,7 +1029,7 @@
 
   /* ---------- 頁籤切換 ---------- */
   function switchTab(tabName) {
-    if (appPhase === 'SHAKING') return;
+    if (appPhase === 'SHAKING' || appPhase === 'DROPPING' || appPhase === 'ZOOMING') return;
     activeTab = tabName;
     Object.keys(dom.navTabs).forEach((key) => {
       const isCurrent = key === tabName;
@@ -999,7 +1120,7 @@
     dom.shortfallDialog.hidden = true;
   }
 
-  /* ---------- 核心三段式抽籤動畫流程 ---------- */
+  /* ---------- 核心四段式抽籤運鏡流程 ---------- */
   function startDraw() {
     if (appPhase !== 'IDLE') return;
     ensureAudioContext();
@@ -1011,12 +1132,13 @@
       switchTab('draw');
     }
 
+    resetDrawCinematics();
     appPhase = 'SHAKING';
     dom.btnDraw.disabled = true;
     dom.btnDrawText.textContent = '搖籤中…';
-    dom.stageStatusHint.textContent = '竹籤翻騰，良緣即將現身…';
+    dom.stageStatusHint.textContent = '竹籤翻騰，誠心搖籤中…';
 
-    const { poolInfo, available } = check;
+    const { available } = check;
     const pickedEntries = fisherYatesPick(available, state.drawCount);
     const winners = pickedEntries.map((entry) => entry.label);
 
@@ -1050,30 +1172,49 @@
       return;
     }
 
-    // 階段二：搖籤物理晃動 + 木籤音效 + 微震動
+    // 階段一：搖籤物理晃動（0ms – 1550ms）
     dom.cylinderWrapper.classList.remove('is-shaking');
     void dom.cylinderWrapper.offsetWidth;
     dom.cylinderWrapper.classList.add('is-shaking');
     playShakeSequence();
-    vibratePattern([40, 80, 40, 80, 50, 100, 60]);
+    vibratePattern([40, 75, 40, 75, 50, 85, 55]);
 
-    // 尾聲約 1.75s 處閃耀金光並躍出金邊主籤
-    const flashTimeout = window.setTimeout(() => {
+    // 階段二：籤筒傾倒掉出竹籤至前景地面（1550ms – 2300ms）
+    scheduleDrawTimer(() => {
       if (appPhase !== 'SHAKING') return;
-      dom.stageArea.classList.remove('is-flashing');
-      void dom.stageArea.offsetWidth;
-      dom.stageArea.classList.add('is-flashing');
-      launchHeroSticks(winners.length);
+      appPhase = 'DROPPING';
+      dom.btnDrawText.textContent = '出籤中…';
+      dom.stageStatusHint.textContent = '靈籤落定，敬候開榜…';
+      dom.cylinderWrapper.classList.remove('is-shaking');
+      void dom.cylinderWrapper.offsetWidth;
+      dom.cylinderWrapper.classList.add('is-tilting');
+      dropOutHeroSticks(winners.length);
+      playStickDropSound();
+      vibratePattern([45, 70, 85]);
+    }, SHAKE_MS);
+
+    // 階段三：鏡頭推進將掉出之吉籤放大特寫（2300ms – 3350ms）
+    scheduleDrawTimer(() => {
+      if (appPhase !== 'DROPPING') return;
+      appPhase = 'ZOOMING';
+      dom.btnDrawText.textContent = '開榜中…';
+      dom.stageStatusHint.textContent = '吉籤現身，即將揭曉…';
+      startStickZoomCinematic(winners.length);
+    }, SHAKE_MS + DROP_MS);
+
+    // 階段三尾聲：敲鑼與柔和金光轉場
+    scheduleDrawTimer(() => {
+      if (appPhase !== 'ZOOMING') return;
+      dom.stickZoomOverlay.classList.add('is-flashing-out');
       playGongAndChime();
       vibratePattern([90, 40, 120]);
-    }, SHAKE_DURATION_MS - 680);
+    }, SHAKE_MS + DROP_MS + ZOOM_MS - 250);
 
-    shakeTimer = window.setTimeout(() => {
-      window.clearTimeout(flashTimeout);
-      dom.cylinderWrapper.classList.remove('is-shaking');
-      dom.stageArea.classList.remove('is-flashing');
+    // 階段四：關閉特寫運鏡層並展開金榜捲軸公布結果
+    scheduleDrawTimer(() => {
+      resetDrawCinematics();
       openRevealScroll(record);
-    }, SHAKE_DURATION_MS);
+    }, SHAKE_MS + DROP_MS + ZOOM_MS);
   }
 
   /* ---------- 階段三：金榜題名捲軸放榜 ---------- */
@@ -1223,6 +1364,7 @@
   }
 
   function closeRevealOverlay() {
+    resetDrawCinematics();
     stopConfetti();
     dom.revealOverlay.hidden = true;
     appPhase = 'IDLE';
@@ -1534,9 +1676,10 @@
     });
     dom.btnShortfallCancel.addEventListener('click', closeShortfallDialog);
 
-    // 鍵盤支援（ESC 關閉浮層）
+    // 鍵盤支援（ESC 關閉浮層；運鏡期間鎖定不中斷）
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
+        if (appPhase === 'SHAKING' || appPhase === 'DROPPING' || appPhase === 'ZOOMING') return;
         if (!dom.shortfallDialog.hidden) {
           closeShortfallDialog();
         } else if (!dom.revealOverlay.hidden) {
@@ -1554,7 +1697,7 @@
 
     // 清理未結束計時器
     window.addEventListener('beforeunload', () => {
-      if (shakeTimer) window.clearTimeout(shakeTimer);
+      clearDrawTimers();
       stopConfetti();
     });
   }
