@@ -7,13 +7,14 @@
   'use strict';
 
   /* ---------- 常數設定 ---------- */
-  const STORAGE_KEY = 'qian_hu_wan_huan_state_v1';
+  const STORAGE_KEY = 'qian_hu_wan_huan_state_v2';
   const MAX_AUTO_COUNT = 1000;
   const MAX_HISTORY = 100;
   const SHAKE_MS = 1550;
   const DROP_MS = 750;
   const ZOOM_MS = 1050;
   const DEFAULT_SAMPLES = ['彬哥', '君姊', '品涵', '品榆', '阿軒', '阿修'];
+  const DEFAULT_PRIZE_NAME = '幸運中大獎';
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   /* ---------- 預設狀態 ---------- */
@@ -27,8 +28,8 @@
       autoSuffix: '',
       autoPadZero: true,
       drawCount: 1,
-      prizeName: '',
-      noRepeat: true,
+      prizeName: DEFAULT_PRIZE_NAME,
+      noRepeat: false,
       revealMode: 'all', // 'all' | 'step'
       soundEnabled: true,
       excludedIndices: [],
@@ -58,8 +59,8 @@
         drawCount: Number.isInteger(parsed.drawCount) && parsed.drawCount >= 1
           ? Math.min(parsed.drawCount, MAX_AUTO_COUNT)
           : 1,
-        prizeName: typeof parsed.prizeName === 'string' ? parsed.prizeName.slice(0, 30) : '',
-        noRepeat: typeof parsed.noRepeat === 'boolean' ? parsed.noRepeat : true,
+        prizeName: typeof parsed.prizeName === 'string' ? parsed.prizeName.slice(0, 30) : DEFAULT_PRIZE_NAME,
+        noRepeat: typeof parsed.noRepeat === 'boolean' ? parsed.noRepeat : false,
         revealMode: parsed.revealMode === 'step' ? 'step' : 'all',
         soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
         excludedIndices: Array.isArray(parsed.excludedIndices)
@@ -944,7 +945,7 @@
       const info = document.createElement('div');
       const title = document.createElement('h3');
       title.className = 'history-item-title';
-      title.textContent = `第 ${entry.round} 輪｜${entry.prize || '金榜題名'}`;
+      title.textContent = `第 ${entry.round} 輪｜${entry.prize || DEFAULT_PRIZE_NAME}`;
 
       const meta = document.createElement('div');
       meta.className = 'history-item-meta';
@@ -979,7 +980,7 @@
 
   /* ---------- 複製純文字榜單（Clipboard API + execCommand 備援） ---------- */
   function formatCopyText(record) {
-    const title = record.prize ? record.prize : '金榜題名';
+    const title = record.prize ? record.prize : DEFAULT_PRIZE_NAME;
     const lines = [
       `【籤呼萬喚】${title}`,
       `輪次：第 ${record.round} 輪`,
@@ -1224,7 +1225,7 @@
     dom.btnDrawText.textContent = '開始搖籤';
     dom.stageStatusHint.textContent = '金榜已開，恭賀中籤者！';
 
-    dom.scrollPrizeTitle.textContent = record.prize || '金榜題名';
+    dom.scrollPrizeTitle.textContent = record.prize || DEFAULT_PRIZE_NAME;
     dom.scrollSubtitle.textContent = `第 ${record.round} 輪｜抽出 ${record.winners.length} 位（池數 ${record.poolSize} 支）`;
 
     const poolInfo = computeBasePool();
@@ -1631,7 +1632,7 @@
       dom.autoEnd.value = String(state.autoEnd);
       dom.autoPrefix.value = '';
       dom.autoSuffix.value = '';
-      dom.prizeNameInput.value = '';
+      dom.prizeNameInput.value = state.prizeName;
       syncUI();
       showToast('已清除本機暫存並恢復預設值');
     });
